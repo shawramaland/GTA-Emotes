@@ -1,0 +1,5 @@
+Put all your songs here, as WAV or MP3 with any name. Folders work too.
+
+Every dance plays another one, N is the next song.
+A song that belongs to one dance gets its name: Disco.mp3, Air Guitar.mp3 ...
+No song = the mod plays its own tunes.
