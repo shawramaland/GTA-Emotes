@@ -2,7 +2,7 @@
 
 **Classic Emotes v0.4.1** for **GTA Vice City** and **GTA III** on PC.
 
-**[Download ZIP](https://github.com/shawramaland/GTA-Emotes/archive/refs/heads/main.zip)** · [Install](#install) · [Controls](#keys) · [Troubleshooting](#troubleshooting) · [Music](#your-own-songs)
+**[Download v0.4.1 for both games (ZIP)](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.1/GTA-Emotes-v0.4.1.zip)** · [Install](#install) · [Controls](#keys) · [Troubleshooting](#troubleshooting) · [Music](#your-own-songs)
 
 Pick one of 157 dances and watch the street join in. Keep moving and pedestrians you pass can join the party too.
 
@@ -35,7 +35,7 @@ For GTA III, one option is [Skin and Bones 3.0](https://libertycity.net/files/gt
 
 ### 4. Copy the files
 
-1. [Download the mod ZIP](https://github.com/shawramaland/GTA-Emotes/archive/refs/heads/main.zip) and choose **Extract All** in Windows.
+1. [Download the mod ZIP](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.1/GTA-Emotes-v0.4.1.zip) and choose **Extract All** in Windows.
 2. Find `Install` inside the extracted files. Open the folder for your game.
 3. Copy **everything inside that game folder** beside the executable. Leave the outer `Install` folder outside the game. If you own both games, repeat with the other folder.
 
