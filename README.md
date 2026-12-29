@@ -2,7 +2,7 @@
 
 **Classic Emotes v0.4.1** for **GTA Vice City** and **GTA III** on PC.
 
-**[Download v0.4.1 for both games (ZIP)](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.1/GTA-Emotes-v0.4.1.zip)** · [Clean setup](#recommended-setup-for-clean-installations) · [Install](#install) · [Controls](#keys) · [Troubleshooting](#troubleshooting) · [Music](#your-own-songs)
+**[Download v0.4.1 for both games (ZIP)](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.1/GTA-Emotes-v0.4.1.zip)** · [Install](#install) · [Controls](#keys) · [Troubleshooting](#troubleshooting) · [Music](#your-own-songs)
 
 Pick one of 157 dances and watch the street join in. Keep moving and pedestrians you pass can join the party too.
 
@@ -12,46 +12,19 @@ Pick one of 157 dances and watch the street join in. Keep moving and pedestrians
 
 *Recorded in both games with [GTA Gang Wars](https://github.com/shawramaland/GTA-Gang-Wars). Emotes also works on its own.*
 
-## Recommended Setup for Clean Installations
-
-Use the **classic English Windows PC 1.0** release. Changing the menu language does not change the executable version. The Definitive Edition, mobile and console versions are unsupported.
-
-Launch the unmodified game once, then close it. Right-click the game shortcut and choose **Open file location**. The game folder contains `gta-vc.exe` for Vice City or `gta3.exe` for GTA III. Back up your saves and any files you plan to replace.
-
-### 1. Install one ASI loader (required)
-
-If ASI mods already work, keep your loader. Otherwise, download [Ultimate ASI Loader for Win32 (x86)](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/Win32-latest/dinput8-Win32.zip), even on 64-bit Windows. Extract `dinput8.dll` beside the game executable. If that file already exists, check the [loader guide](https://github.com/ThirteenAG/Ultimate-ASI-Loader) before replacing it.
-
-One ASI loader per game runs Gang Wars, Gore and Ragdolls, and Emotes, separately or together. You can run all three without CLEO or Mod Loader.
-
-### 2. Add SilentPatch (recommended)
-
-This optional patch fixes bugs in the original games. Download both ZIPs in the row for your game.
-
-| Game | Executable | SilentPatch downloads |
-| --- | --- | --- |
-| Vice City | `gta-vc.exe` | [SilentPatch VC](https://github.com/CookiePLMonster/SilentPatch/releases/latest/download/SilentPatchVC.zip) + [DDraw](https://github.com/CookiePLMonster/SilentPatch/releases/latest/download/SilentPatchDDraw.zip) |
-| GTA III | `gta3.exe` | [SilentPatch III](https://github.com/CookiePLMonster/SilentPatch/releases/latest/download/SilentPatchIII.zip) + [DDraw](https://github.com/CookiePLMonster/SilentPatch/releases/latest/download/SilentPatchDDraw.zip) |
-
-Extract both ZIPs into the game folder. If you already have a `ddraw.dll`, check which mod uses it before replacing it. Launch the game to check that it starts, then close it. See the [SilentPatch setup guide](https://silentsblog.com/setup-instructions/) for help.
-
-### 3. Check the character models
-
-- **Vice City** works with the original characters.
-- **GTA III** — **Dancing requires skinned models** for Claude and any pedestrians you want to join in. The original jointed models cannot dance.
-
-For skinned GTA III characters, one option is [Skin and Bones 3.0](https://libertycity.net/files/gta-3/114469-skin-and-bones-v3.0-v2.0.html). Check whether your pack needs Mod Loader (step 4) before you install it. Follow the pack’s instructions for both [III_Anim.asi](https://github.com/aap/iii_anim) and the matching models. Test the pack before adding another mod.
-
-### 4. Set up Mod Loader only if a model pack needs it
-
-Skip this step if you’re using the original characters. For Mod Loader, use Ultimate ASI Loader from step 1. Download [Mod Loader (ZIP)](https://github.com/thelink2012/modloader/releases/latest/download/modloader.zip) and follow the [Vice City and GTA III instructions](https://github.com/thelink2012/modloader/blob/master/doc/readme/Readme.md#installing-mod-loader).
-
-- Put `modloader.asi` in the game’s `scripts` folder. Create it if needed.
-- Put the supplied `modloader` folder beside the game executable. Each replacement pack goes in its own subfolder there.
+<a name="recommended-setup-for-clean-installations"></a>
 
 ## Install
 
-You’ll need an ASI loader for either game. GTA III also requires skinned characters to dance. See [clean setup](#recommended-setup-for-clean-installations) if you’re starting from scratch. Install and test one mod at a time.
+You need **Vice City or GTA III (classic English Windows PC 1.0)** and **one 32-bit ASI loader** per game. Vice City works with the original characters. **GTA III also requires skinned characters to dance.**
+
+### Set up the game
+
+1. Close the game and back up any files you plan to replace. Right-click the game shortcut and choose **Open file location**. Look for `gta-vc.exe` (Vice City) or `gta3.exe` (GTA III).
+2. If ASI mods already work, keep your loader. Otherwise, download [Ultimate ASI Loader for Win32 (x86)](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/Win32-latest/dinput8-Win32.zip), even on 64-bit Windows. Extract `dinput8.dll` beside the game executable. If that file already exists, check the [loader guide](https://github.com/ThirteenAG/Ultimate-ASI-Loader) before replacing it.
+3. **GTA III only** — If you still use the original characters, install a skinned model pack for Claude and any pedestrians you want to dance. For [Skin and Bones 3.0](https://libertycity.net/files/gta-3/114469-skin-and-bones-v3.0-v2.0.html), follow the pack’s instructions for both `III_Anim.asi` and the matching models.
+
+### Copy the mod files
 
 1. [Download the mod ZIP](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.1/GTA-Emotes-v0.4.1.zip) and choose **Extract All** in Windows.
 2. Find `Install` inside the extracted files. Open the folder for your game.
@@ -77,7 +50,7 @@ With [GTA Gang Wars v0.31 or newer](https://github.com/shawramaland/GTA-Gang-War
 - **Nothing happens.** Look for `ViceCityEmotes.log` or `GTAIIIEmotes.log` beside the ASI after launching. If the log is missing, check the loader, folder location, write access and logging settings. Enable file name extensions in Explorer to spot duplicate extensions.
 - **Unsupported executable.** Check that the game is the original English PC 1.0 build.
 - **The wheel will not open.** Check `Enabled=1` and `WheelKey=66` in the INI. Try on foot outside a mission.
-- **The wheel opens but Claude stands still.** Check that Skin and Bones and compatible models are both installed.
+- **The wheel opens but Claude stands still.** Check that Claude uses a skinned model and that the pack’s animation plugin is loaded.
 - **Only three pages.** Check that `EmoteDances` contains 133 `.dance` files. Restart the game for all 157 dances across 20 pages.
 - **The game closes on launch.** Move just this mod’s ASI outside the game folder, check for duplicate copies, and try the game with only the loader and one mod at a time.
 

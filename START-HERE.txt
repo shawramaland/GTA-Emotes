@@ -15,17 +15,13 @@ https://github.com/shawramaland/GTA-Emotes
    exists, check your existing mods before replacing it.
    Loader guide
    https://github.com/ThirteenAG/Ultimate-ASI-Loader
-   Gang Wars, Gore and Ragdolls, and Emotes share one loader. CLEO and Mod
-   Loader are not required
-   by GTA Emotes. Games and third-party dependencies are separate.
 
-3. CHECK THE CHARACTER MODELS
-   Vice City works with the original characters.
-   GTA III - Dancing requires skinned models for Claude and the pedestrians
-   you want to join. The original jointed models cannot dance.
-   One option is Skin and Bones 3.0. Follow its included guide for
-   III_Anim.asi and compatible character models. Back up game archives
-   before changing them. Test the game before adding another mod.
+3. GTA III ONLY - CHECK THE CHARACTERS
+   Vice City works with the original characters. In GTA III, dancing
+   requires skinned models for Claude and any pedestrians you want
+   to join. If you already have compatible models, skip this step.
+   For Skin and Bones 3.0, follow the pack's instructions to install
+   both III_Anim.asi and the matching models.
    https://libertycity.net/files/gta-3/114469-skin-and-bones-v3.0-v2.0.html
 
 4. EXTRACT THE ZIP AND CHOOSE YOUR GAME
