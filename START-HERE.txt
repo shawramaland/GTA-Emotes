@@ -1,5 +1,8 @@
-GTA Emotes   |   v0.4.1   |   CLASSIC WINDOWS PC
+GTA Emotes   |   v0.4.2   |   CLASSIC WINDOWS PC
 https://github.com/shawramaland/GTA-Emotes
+
+Updating from v0.4.1? Close the game and back up the old ASI. Replace
+only the ASI for your game. Keep your INI, music and dances.
 
 1. CHECK YOUR GAME
    Use the English PC 1.0 executable for Vice City or GTA III.
@@ -42,7 +45,10 @@ https://github.com/shawramaland/GTA-Emotes
    Keep one copy of the matching ASI per game. Leave the outer Install
    folder outside the game. Repeat for the other game if you own both.
    Keep both folders intact. Custom songs are optional. Add your own
-   MP3 or WAV files to EmoteMusic. Built-in tunes work without them.
+   MP3 or WAV files to EmoteMusic. Match the full dance name, such as
+   Shuffle Drop.mp3. Unmatched dances use their built-in tunes. For a
+   playlist with arbitrary filenames, set SongsHaveDances=0 in the INI.
+   Restart after changing files or settings.
 
 5. TEST IN FREE ROAM
    Stand on foot in free roam, outside a mission. Hold B, point at a dance

@@ -1,8 +1,8 @@
 # GTA Emotes
 
-**Classic Emotes v0.4.1** for **GTA Vice City** and **GTA III** on PC.
+**Classic Emotes v0.4.2** for **GTA Vice City** and **GTA III** on PC.
 
-**[Download v0.4.1 for both games (ZIP)](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.1/GTA-Emotes-v0.4.1.zip)** · [Install](#install) · [Controls](#keys) · [Troubleshooting](#troubleshooting) · [Music](#your-own-songs)
+**[Download v0.4.2 for both games (ZIP)](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.2/GTA-Emotes-v0.4.2.zip)** · [Install](#install) · [Controls](#keys) · [Troubleshooting](#troubleshooting) · [Music](#your-own-songs)
 
 Pick one of 157 dances and watch the street join in. Keep moving and pedestrians you pass can join the party too.
 
@@ -16,6 +16,8 @@ Pick one of 157 dances and watch the street join in. Keep moving and pedestrians
 
 ## Install
 
+**Updating from v0.4.1?** Close the game and back up your current plugin. Replace only the matching `.asi` file. Keep your INI, dances and music. If you used songs with unrelated names, see [Your own songs](#your-own-songs).
+
 You need **Vice City or GTA III (classic English Windows PC 1.0)** and **one 32-bit ASI loader** per game. Vice City works with the original characters. **GTA III also requires skinned characters to dance.**
 
 ### Set up the game
@@ -26,7 +28,7 @@ You need **Vice City or GTA III (classic English Windows PC 1.0)** and **one 32-
 
 ### Copy the mod files
 
-1. [Download the mod ZIP](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.1/GTA-Emotes-v0.4.1.zip) and choose **Extract All** in Windows.
+1. [Download the mod ZIP](https://github.com/shawramaland/GTA-Emotes/releases/download/v0.4.2/GTA-Emotes-v0.4.2.zip) and choose **Extract All** in Windows.
 2. Find `Install` inside the extracted files. Open the folder for your game.
 3. Copy **everything inside that game folder** beside the executable. Leave the outer `Install` folder outside the game. If you own both games, repeat with the other folder.
 
@@ -51,6 +53,7 @@ With [GTA Gang Wars v0.31 or newer](https://github.com/shawramaland/GTA-Gang-War
 - **Unsupported executable.** Check that the game is the original English PC 1.0 build.
 - **The wheel will not open.** Check `Enabled=1` and `WheelKey=66` in the INI. Try on foot outside a mission.
 - **The wheel opens but Claude stands still.** Check that Claude uses a skinned model and that the pack’s animation plugin is loaded.
+- **My custom song never plays.** Check `Music=1` and `Songs=1`. Match the filename to the full dance name or use `SongsHaveDances=0` for a free playlist. Restart after changing the files or settings.
 - **Only three pages.** Check that `EmoteDances` contains 133 `.dance` files. Restart the game for all 157 dances across 20 pages.
 - **The game closes on launch.** Move just this mod’s ASI outside the game folder, check for duplicate copies, and try the game with only the loader and one mod at a time.
 
@@ -65,7 +68,7 @@ With [GTA Gang Wars v0.31 or newer](https://github.com/shawramaland/GTA-Gang-War
 | Hold **B** | Opens the wheel. Point with the mouse or press 1 to 8, let go to dance |
 | Mouse wheel | Next or previous page while the wheel is open (also Page Up and Page Down) |
 | **X** | Stops you, the music and everybody else |
-| **N** | Skip to the next custom song and its linked dance |
+| **N** | Next custom song and, in paired mode, its dance |
 | Tap **B** | Stops you, the others finish. Another tap repeats your last dance |
 | **Y** | Party on or off (while you dance or the wheel is open) |
 
@@ -77,11 +80,19 @@ Pages 4–20 list the dances in `EmoteDances` by name.
 
 ## Your own songs
 
-Put as many MP3 or WAV files as you like into `EmoteMusic`, with any name. Folders in it work too.
-A folder with `loop.wav`, and maybe `intro.wav`, is one song with the name of the folder: the intro plays once, then the loop repeats. A folder with only `intro.wav` plays once and the next song follows.
-Every song gets a dance of its own, always the same one as long as the folders stay the same. The mod finds the beat, and everybody dances at the speed of the song.
+Put a WAV or MP3 in `EmoteMusic` and give it the name you see on the wheel. For example, `Shuffle.mp3` goes with Shuffle and `Shuffle Drop.wav` goes with Shuffle Drop. Restart the game after adding songs.
 
-- `Disco.mp3` in `EmoteMusic` always belongs to the Disco. The same goes for the other dances.
+| What you want | How to set it up |
+| --- | --- |
+| One song per dance | Keep `SongsHaveDances=1`. A dance without a match plays its built-in tune. Press **N** to switch to another matched pair. |
+| A repeating section with an opening | Put `loop.wav` and an optional `intro.wav` in a folder named for the dance, such as `EmoteMusic/Moonwalk/`. Use the same sample rate and channel count for both WAVs. |
+| A track that plays once | Put only `intro.wav` in the named folder. The next available track follows. |
+| A playlist with any filenames | Set `SongsHaveDances=0`. Press **N** to change the song while keeping your dance. |
+
+The mod ignores capitalization, spaces and punctuation when it can identify a unique match. Numbers matter. If you use both a matching file in `EmoteMusic` and a matching subfolder, the file takes priority.
+
+For recorded dances, a WAV loop in a named folder follows the audio playback position when its length fits whole repetitions of the move. Other tracks use beat detection.
+
 - `SongFolder=` in the INI adds one more folder anywhere on the PC.
 - On a stream, a known song is still that artist's song. `Songs=0` plays only the tunes made for this mod. Two of them play melodies that are free for everybody: the galop by Jacques Offenbach (1858) for Can-Can, and the old tune of Hava Nagila for Hora.
 - Songs are not part of this mod. Do not add other people's music when you share it.
@@ -94,6 +105,13 @@ Every song gets a dance of its own, always the same one as long as the folders s
 - Keyboard and mouse only for now.
 
 ## Version history
+
+### What is new in v0.4.2
+
+- Matching uses the full dance title so shorter names cannot take another dance’s track.
+- A missing match falls back to the built-in tune. **N** switches matched songs and moves together, including when the party continues without you.
+- Compatible WAV loops follow the playback position across repeats. Switching tracks clears the previous song’s timing.
+
 
 ### What is new in v0.4.1
 

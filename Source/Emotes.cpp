@@ -1,4 +1,4 @@
-// Classic Emotes v0.4.1 - 32-bit retail 1.0 English interfaces.
+// Classic Emotes v0.4.2 - 32-bit retail 1.0 English interfaces.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -135,6 +135,29 @@ void configure(HMODULE self) {
     cfg.hint=option(L"Hint",1,0,1)!=0;
     cfg.logging=option(L"Logging",1,0,1)!=0;
 }
+// The optional opening motion plays once and hands off to the repeating clip.
+Opening openings[mostDances];
+int syncDance=-1;
+double leadBeats=0;
+DWORD pendingAt=0;
+bool waitingForMusic=false;
+void learnOpening(int index,const std::wstring& path) {
+    if(!dances[index].clip) return;
+    const auto split=path.find_last_of(L"\\/");
+    if(split==std::wstring::npos) return;
+    const auto name=path.substr(split+1,path.size()-split-7);
+    const auto file=path.substr(0,split+1)+L"Intros\\"+name+L".intro";
+    HANDLE h=CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_SEQUENTIAL_SCAN,nullptr);
+    if(h==INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size{};
+    if(GetFileSizeEx(h,&size) && size.QuadPart>=6 && size.QuadPart<=520006) {
+        std::vector<unsigned char> data(static_cast<std::size_t>(size.QuadPart));
+        DWORD got=0;
+        if(ReadFile(h,data.data(),DWORD(data.size()),&got,nullptr) && got==data.size())
+            openings[index].read(data.data(),data.size());
+    }
+    CloseHandle(h);
+}
 // Every file in EmoteDances is one more dance.
 void learn() {
     struct File { std::wstring path; char name[24]; }; std::vector<File> files;
@@ -160,6 +183,7 @@ void learn() {
         const DWORD size=GetFileSize(h,nullptr); DWORD got=0; bool ok=size>16 && size<=1500000u;
         if(ok) { data.resize(size); ok=ReadFile(h,data.data(),size,&got,nullptr) && got==size && addDance(g.name,data.data(),size); }
         CloseHandle(h);
+        if(ok) learnOpening(danceCount-1,g.path);
         if(!ok) { ++bad; char line[120]; std::snprintf(line,sizeof(line),"Dances - %s is not a dance file",g.name); record(line); }
     }
     char line[120]; std::snprintf(line,sizeof(line),"Dances - %d from files, %d in all",int(files.size())-bad,danceCount); record(line);
@@ -327,7 +351,13 @@ void begin(int dance,void* player,bool play=true) {
     const bool other=!show.playing || show.dance!=dance;
     show.dance=show.last=dance; show.anchor=here; show.playing=true;
     show.stars=0; if(const Word w=field<Word>(player,g.wanted); canRead(w+g.level,4)) show.stars=read<int>(w+g.level);
-    if(other) { beatClock.beat=0; beatClock.bpm=dances[dance].bpm; if(cfg.music && play) sound.play(dance); }
+    if(other) {
+        beatClock.beat=0; beatClock.bpm=dances[dance].bpm;
+        syncDance=-1; leadBeats=0;
+        waitingForMusic=cfg.music;
+        pendingAt=GetTickCount();
+        if(cfg.music && play) sound.play(dance);
+    }
     for(auto& e:list) if(e.on() && !e.hero && !e.leaving && e.dance!=dance) {
         e.before=e.dance; e.dance=dance; e.switched=clockMs+Time(std::min(60.f,length(field<Vec>(e.who.ptr,position)-here))*22.f);
     }
@@ -523,8 +553,17 @@ bool dance(Dancer& d) {
     const auto pose=[&](int which,Body& to) {
         const Dance& what=dances[which];
         double t=beatClock.beat-double(d.lag*(beatClock.bpm/60.f)+(d.hero?0.f:what.canon*d.canon));
-        while(t<0) t+=double(what.beats);
-        const Pose q=what.at(float(std::fmod(t,double(what.beats))));
+        // Only the current take has an opening. Never wrap a negative lead
+        // into the last seconds of a loop or replay it on every repeat.
+        Pose q;
+        if(which==syncDance && t<0) {
+            const Opening& intro=openings[which];
+            q=leadBeats>0 && intro.clip.keys?intro.at(1.+t/leadBeats):what.at(0);
+        } else {
+            t=std::fmod(t,double(what.beats));
+            if(t<0) t+=double(what.beats);
+            q=what.at(float(t));
+        }
         solve(b,d.mirror && what.canon<=0.f?q.mirror():q,to);
     };
     const float change=d.before>=0?float(int(clockMs-d.switched))*.001f/.35f:1.f;
@@ -712,13 +751,23 @@ void gameTick() {
         if(now && !held) { show.wanted=-1; if(show.party) endParty("cancelled",player); if(hero && !hero->leaving) heroStops(player); }
         held=now;
     }
-    { // Another song for the same dance. Everybody goes on dancing and slides over to the new beat.
+    { // Next switches both the music and the dance in paired mode.
         static bool was=false;
         const bool next=down(cfg.nextKey,focus);
         if(next && !was && cfg.music && show.playing && ((hero && !hero->leaving) || show.party) && sound.found>0) sound.play(show.dance,true);
         was=next;
     }
-    if(const int came=sound.moved.exchange(-1); came>=0 && came<danceCount && came!=show.dance && show.playing && hero && !hero->leaving) begin(came,player,false);
+    if(const int came=sound.moved.exchange(-1); came>=0 && came<danceCount && came!=show.dance && show.playing) {
+        if(hero && !hero->leaving) begin(came,player,false);
+        else if(show.party && cfg.goesOn) {
+            show.dance=came;
+            beatClock.beat=0; beatClock.bpm=dances[came].bpm;
+            syncDance=-1; leadBeats=0;
+            for(auto& guest:list) if(guest.on() && !guest.hero && !guest.leaving) {
+                guest.before=guest.dance; guest.dance=came; guest.switched=clockMs;
+            }
+        }
+    }
     if(sound.titled) {
         if(cfg.showSong && show.playing) { char text[60]; std::snprintf(text,sizeof(text),"Song - %s",sound.title); notice(text); }
         sound.titled=false;
@@ -743,9 +792,16 @@ void gameTick() {
     hero=heroDancer();
     const bool dancingNow=(hero && !hero->leaving) || (show.party && cfg.goesOn);
     if(show.playing) {
-        double song=0; float bpm=0;
-        const bool heard=cfg.music && sound.song(song,bpm);
-        beatClock.step(dt,heard,song,bpm);
+        double song=0,pre=0; float bpm=0; bool locked=false;
+        const bool heard=cfg.music && sound.song(show.dance,song,bpm,locked,pre);
+        if(heard || GetTickCount()-pendingAt>650) waitingForMusic=false;
+        if(heard && locked) {
+            syncDance=show.dance; leadBeats=pre;
+            beatClock.beat=song; beatClock.bpm=bpm;
+        } else if(!waitingForMusic) {
+            if(heard) { syncDance=-1; leadBeats=0; }
+            beatClock.step(dt,heard,song,bpm);
+        }
         if(!dancingNow) { show.playing=false; sound.stop(); }
         else {
             const Vec d=here-show.anchor; const float far_=length(d);
@@ -792,7 +848,7 @@ void install(HMODULE self) {
 #endif
     const bool screen=hook(g.hud,want,int(sizeof(want)),reinterpret_cast<void*>(&drawHud),reinterpret_cast<void**>(&originalHud));
     char line[200];
-    std::snprintf(line,sizeof(line),"%s v0.4.1 loaded. Wheel key=%d party key=%d cancel key=%d party=%d radius=%d most=%d music=%d volume=%d screen=%d",name,cfg.wheelKey,cfg.partyKey,cfg.cancelKey,int(cfg.party),cfg.radius,cfg.most,int(cfg.music),cfg.volume,int(screen));
+    std::snprintf(line,sizeof(line),"%s v0.4.2 loaded. Wheel key=%d party key=%d cancel key=%d party=%d radius=%d most=%d music=%d volume=%d screen=%d",name,cfg.wheelKey,cfg.partyKey,cfg.cancelKey,int(cfg.party),cfg.radius,cfg.most,int(cfg.music),cfg.volume,int(screen));
     record(line);
 }
 } // namespace

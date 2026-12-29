@@ -1,4 +1,4 @@
-name: Package GTA Emotes v0.4.1
+name: Package GTA Emotes v0.4.2
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ jobs:
     if: >-
       github.repository == 'shawramaland/GTA-Emotes' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || github.event.before == '0c398afc215d4df594fd4278dc57de1f1988ed7f')
+      (github.event_name == 'workflow_dispatch' || github.event.before == 'd02fc607fca16dfa9616e252f0aadf5ea3f48ff8')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -38,10 +38,14 @@ jobs:
             test "$(find "Install/$game/EmoteDances" -name '*.dance' | wc -l)" -eq 133
             test -s "Install/$game/EmoteMusic/Songs go here.txt"
           done
-          git archive --format=zip --output=GTA-Emotes-v0.4.1.zip HEAD -- Install START-HERE.txt LICENSE
-          unzip -tq GTA-Emotes-v0.4.1.zip
-          unzip -Z1 GTA-Emotes-v0.4.1.zip > contents.txt
-          if grep -Eiq '(^Source/|^Pictures/|[.](mp3|wav|exe|dll)$)' contents.txt; then
+          cmp 'Install/GTA III/GTAIIIEmotes.ini' Source/Emotes.ini
+          cmp 'Install/Vice City/ViceCityEmotes.ini' Source/Emotes.ini
+          diff -qr 'Install/GTA III/EmoteDances' 'Install/Vice City/EmoteDances'
+          bash Source/test.sh
+          git archive --format=zip --output=GTA-Emotes-v0.4.2.zip HEAD -- Install START-HERE.txt LICENSE
+          unzip -tq GTA-Emotes-v0.4.2.zip
+          unzip -Z1 GTA-Emotes-v0.4.2.zip > contents.txt
+          if grep -Eiq '(^Source/|^Pictures/|[.](mp3|wav|exe|dll|intro|lib)$)' contents.txt; then
             echo 'The package contains unexpected files.'
             exit 1
           fi
@@ -52,9 +56,13 @@ jobs:
         run: |
           set -euo pipefail
           cat > release-notes.md <<'NOTES'
-          **Download `GTA-Emotes-v0.4.1.zip` under Assets.** The player package includes both games' plugins, settings, dance files and a plain text setup guide.
+          **Download `GTA-Emotes-v0.4.2.zip` under Assets.** The player package includes both games' plugins, settings, dance files and a plain text setup guide.
 
           157 dances and party mode for both games. Hold B on foot. GTA III needs skinned characters to dance.
+
+          **New in v0.4.2** — Dance names now match whole track titles. A missing match plays the built-in tune. Compatible WAV loops follow playback across repeats. Press N to switch pairs.
+
+          **Updating from v0.4.1?** Back up and replace your game’s ASI. Keep your INI and other files. For a playlist with unrelated filenames, set `SongsHaveDances=0`.
 
           **Requirements** — GTA Vice City or GTA III, classic English Windows PC 1.0, and a [32-bit ASI loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/Win32-latest/dinput8-Win32.zip). The original Vice City characters work as they are.
 
@@ -64,6 +72,6 @@ jobs:
 
           [Installation and troubleshooting](https://github.com/shawramaland/GTA-Emotes#install)
           NOTES
-          gh release create v0.4.1 GTA-Emotes-v0.4.1.zip \
+          gh release create v0.4.2 GTA-Emotes-v0.4.2.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "GTA Emotes v0.4.1" --notes-file release-notes.md
+            --title "GTA Emotes v0.4.2" --notes-file release-notes.md

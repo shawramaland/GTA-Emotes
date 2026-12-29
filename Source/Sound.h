@@ -9,6 +9,7 @@
 #include <cwchar>
 #include <string>
 #include "Beats.h"
+#include "Sync.h"
 #define MINIMP3_IMPLEMENTATION
 #define MINIMP3_NO_SIMD
 #define MINIMP3_ONLY_MP3
@@ -30,6 +31,7 @@ struct Recording {
     std::vector<std::int16_t> rest; std::size_t used=0;
     static unsigned u32(const std::uint8_t* p) { return unsigned(p[0])|unsigned(p[1])<<8|unsigned(p[2])<<16|unsigned(p[3])<<24; }
     static unsigned u16(const std::uint8_t* p) { return unsigned(p[0])|unsigned(p[1])<<8; }
+    int frames() const { return !hz || mp3 || !channels || !bits?0:int((end-begin)/std::size_t(channels*bits/8)); }
     bool open() {
         const std::size_t n=file.size();
         if(n<64) return false;
@@ -111,13 +113,14 @@ class Sound {
     std::atomic<unsigned> order{0};
     std::atomic<int> volume{0};                             // of 1000
     std::atomic<DWORD> alive{0};
-    struct { bool on=false; double beat=0; float bpm=120; DWORD at=0; } now;
+    struct { bool on=false; double beat=0; float bpm=120; DWORD at=0; unsigned generation=0;
+             int dance=-1; MotionSync sync; double samples=0; } now;
     Tune tunes[tuneCount];
-    struct Song { std::wstring file,intro; char title[40]{}; bool once=false; int dance=-1; };
+    struct Song { std::wstring file,intro; char title[40]{}; bool once=false,direct=false,grouped=false; int dance=-1; };
     std::vector<Song> songs; std::vector<int> bag; int current=-1; unsigned seed=1;     // the thread's own
 public:
     wchar_t folder[MAX_PATH]{},extra[MAX_PATH]{};           // EmoteMusic, and one more from the INI
-    bool external=true,shuffle=true,paired=true;            // paired: every song has its dance
+    bool external=true,shuffle=true,paired=true;            // paired: skip unrelated songs
     std::atomic<int> moved{-1};                             // the dance that came with the next song
     std::atomic<int> found{0};
     char title[40]{}; std::atomic<bool> titled{false};      // what has just started, for the screen
@@ -143,18 +146,31 @@ public:
         return thread!=nullptr;
     }
     // `other`: not the song that belongs to the dance but the next of all the others.
-    void play(int dance,bool other=false) { if(!thread) return; want=dance<0?-1:dance|(other?65536:0); ++order; SetEvent(wake); }
+    void play(int dance,bool other=false) {
+        if(!thread) return;
+        EnterCriticalSection(&lock);
+        moved=-1; titled=false;
+        want=dance<0?-1:dance|(other?65536:0); ++order;
+        LeaveCriticalSection(&lock);
+        SetEvent(wake);
+    }
     void stop() { play(-1); }
     void level(float v) { volume=int(std::clamp(v,0.f,1.f)*1000.f); }
     void beat() { alive=GetTickCount(); }                   // the game is running, not paused
-    bool song(double& beat_,float& bpm) {
+    bool song(int dance,double& beat_,float& bpm,bool& locked,double& leadBeats) {
         if(!thread) return false;
         EnterCriticalSection(&lock);
         const auto n=now;
         LeaveCriticalSection(&lock);
         const DWORD age=GetTickCount()-n.at;
-        if(!n.on || age>400) return false;
-        beat_=n.beat+double(age)*n.bpm/60000.0; bpm=n.bpm;
+        if(!n.on || n.generation!=order || n.dance!=dance || age>400) return false;
+        bpm=n.bpm; locked=n.sync.frames>0;
+        if(locked) {
+            // Don't advance more than one audio buffer on an old device reading.
+            const double elapsed=double(std::min<DWORD>(age,45))*n.sync.hz*.001;
+            beat_=n.sync.position(n.samples+elapsed);
+            leadBeats=n.sync.leadBeats();
+        } else beat_=n.beat+double(age)*n.bpm/60000.0;
         return true;
     }
 private:
@@ -177,7 +193,6 @@ private:
         if(!ok) r=Recording{};
         return ok;
     }
-    static bool exists(const std::wstring& path) { const DWORD a=GetFileAttributesW(path.c_str()); return a!=INVALID_FILE_ATTRIBUTES && !(a&FILE_ATTRIBUTE_DIRECTORY); }
     static bool same(const std::wstring& a,const wchar_t* b) { return !_wcsicmp(a.c_str(),b); }
     // A name that the game's own font can write.
     static void label(const std::wstring& from,char* to,std::size_t size) {
@@ -206,44 +221,37 @@ private:
             const std::wstring bare=n.substr(0,n.size()-4),path=where+L"\\"+n;
             if(!title.empty() && same(bare,L"loop")) { pair.file=path; continue; }
             if(!title.empty() && same(bare,L"intro")) { pair.intro=path; continue; }
-            if(!d.nFileSizeHigh && d.nFileSizeLow<100000u) continue;        // the click of a menu, not a song
-            bool taken=false;                               // "Robot.mp3" belongs to the Robot
-            if(top) for(int q_=0;q_<danceCount;++q_) { const auto& q=dances[q_]; wchar_t own[40]{}; _snwprintf(own,39,L"%hs",q.name); taken|=same(bare,own); }
-            if(taken || songs.size()>=2000) continue;
-            Song s{}; s.file=path; label(bare,s.title,sizeof(s.title)); songs.push_back(s);
+            bool direct=false;
+            if(top) for(int j=0;j<danceCount && !direct;++j) {
+                wchar_t own[40]{}; _snwprintf(own,39,L"%hs",dances[j].name);
+                direct=same(bare,own);
+            }
+            if((!paired && !direct && !d.nFileSizeHigh && d.nFileSizeLow<100000u) || songs.size()>=2000) continue;
+            Song s{}; s.file=path; s.direct=direct; label(bare,s.title,sizeof(s.title)); songs.push_back(s);
         } while(FindNextFileW(f,&d));
         FindClose(f);
         if(pair.file.empty() && !pair.intro.empty()) { pair.file.swap(pair.intro); pair.once=true; }
-        if(!pair.file.empty() && songs.size()<2000) { label(title,pair.title,sizeof(pair.title)); songs.push_back(pair); }
+        if(!pair.file.empty() && songs.size()<2000) { pair.grouped=true; label(title,pair.title,sizeof(pair.title)); songs.push_back(pair); }
         for(const auto& n:inside) search(where+L"\\"+n,n,false,depth+1);
     }
     void collect() {
         if(!external) { say("Music - only the mod's own tunes, as set in the INI"); return; }
         search(folder,L"",true,0);
         if(*extra) search(extra,L"",false,0);
-        std::sort(songs.begin(),songs.end(),[](const Song& a,const Song& b) { return _stricmp(a.title,b.title)<0; });
-        if(paired) pair();
+        std::sort(songs.begin(),songs.end(),[](const Song& a,const Song& b) {
+            const int cmp=_stricmp(a.title,b.title);
+            return cmp?cmp<0:a.file<b.file;
+        });
+        const int total=int(songs.size());
+        if(paired) {
+            SongIndex index;
+            for(int d=0;d<danceCount;++d) index.add(dances[d].name);
+            index.keepPairs(songs);
+        }
         found=int(songs.size());
-        char line[160]; std::snprintf(line,sizeof(line),"Music - %d songs found",int(songs.size())); say(line);
-    }
-    static std::string plain(const char* s) { std::string o; for(;*s;++s) if((*s|32)>='a' && (*s|32)<='z') o+=char(*s|32); return o; }
-    // Every song gets a dance of its own. The Robot goes to "therobot", the rest
-    // is dealt out, always the same way as long as the folders stay the same.
-    void pair() {
-        const int n=int(songs.size()); if(!n || danceCount<1) return;
-        std::vector<char> taken(std::size_t(danceCount),0);
-        for(int d=0;d<danceCount;++d) {
-            const std::string want=plain(dances[d].name); if(want.size()<4) continue;
-            for(auto& s:songs) if(s.dance<0 && plain(s.title).find(want)!=std::string::npos) { s.dance=d; taken[std::size_t(d)]=1; break; }
-        }
-        int step=61; const auto gcd=[](int a,int b) { while(b) { const int t=a%b; a=b; b=t; } return a; };
-        while(gcd(step,danceCount)!=1) ++step;
-        int at=0,left=0; for(char t:taken) left+=!t;
-        for(auto& s:songs) if(s.dance<0) {
-            if(!left) { std::fill(taken.begin(),taken.end(),char(0)); left=danceCount; }
-            do at=(at+step)%danceCount; while(taken[std::size_t(at)]);
-            s.dance=at; taken[std::size_t(at)]=1; --left;
-        }
+        char line[160];
+        std::snprintf(line,sizeof(line),"Music - %d tracks, %d available, pairing=%d",total,int(songs.size()),int(paired));
+        say(line);
     }
     // Everyone gets a turn before any comes back.
     const Song& next() {
@@ -258,28 +266,29 @@ private:
         return songs[std::size_t(current)];
     }
     unsigned roll() { seed^=seed<<13; seed^=seed>>17; seed^=seed<<5; return seed; }
-    void announce(const char* s) { if(!titled) { std::snprintf(title,sizeof(title),"%s",s); titled=true; } }
-    // His own song for this dance, "Robot.mp3" or "Robot.wav", or else the next one of all the others.
-    bool choose(int& dance,bool other,Recording& r,Recording& lead,char* what,std::size_t size,bool& once) {
-        char line[190];
-        once=false;
-        if(!external) return false;
-        if(!other) for(const wchar_t* end_:{L".mp3",L".wav"}) {
-            wchar_t name_[48]{}; _snwprintf(name_,47,L"\\%hs%ls",dances[dance].name,end_);
-            const std::wstring path=std::wstring(folder)+name_;
-            if(!exists(path)) continue;
-            if(read(path,r)) { std::snprintf(what,size,"his own song"); return true; }
-            std::snprintf(line,sizeof(line),"Music - the file for %s cannot be played (WAV or MP3, up to 60 MB)",dances[dance].name); say(line);
-        }
-        for(int tries=0;tries<5 && !songs.empty();++tries) {
-            int its=-1;
-            if(paired && !other && !tries) for(std::size_t i=0;i<songs.size() && its<0;++i) if(songs[i].dance==dance) its=int(i);
-            const Song& s=its>=0?songs[std::size_t(its)]:next();
-            if(!read(s.file,r)) { std::snprintf(line,sizeof(line),"Music - %s cannot be played (WAV or MP3, up to 60 MB)",s.title); say(line); continue; }
+    // A manual selection in paired mode must never consume the shuffle bag.
+    bool choose(int& dance,bool other,Recording& r,Recording& lead,char* what,std::size_t size,bool& once,bool& grouped) {
+        if(!external || songs.empty()) return false;
+        const bool fixed=paired && !other;
+        for(int tries=0;tries<(fixed?1:std::min(5,int(songs.size())));++tries) {
+            const Song* choice=nullptr;
+            if(fixed) {
+                for(std::size_t i=0;i<songs.size();++i) if(songs[i].dance==dance) {
+                    current=int(i); choice=&songs[i]; break;
+                }
+                if(!choice) return false;
+            } else {
+                choice=&next();
+                if(paired && songs.size()>1 && choice->dance==dance) choice=&next();
+            }
+            const Song& s=*choice;
+            if(!read(s.file,r)) {
+                char line[160]; std::snprintf(line,sizeof(line),"Music - %s cannot be played (WAV or MP3, up to 60 MB)",s.title); say(line);
+                continue;
+            }
             if(!s.intro.empty() && (!read(s.intro,lead) || lead.mp3 || r.mp3 || lead.hz!=r.hz || lead.channels!=r.channels)) lead=Recording{};
-            std::snprintf(what,size,"%s",s.title); once=s.once;
-            if(paired && other && s.dance>=0 && s.dance<danceCount) { dance=s.dance; moved=dance; }
-            announce(s.title);
+            std::snprintf(what,size,"%s",s.title); once=s.once; grouped=s.grouped;
+            if(paired && other) dance=s.dance;
             return true;
         }
         return false;
@@ -291,35 +300,52 @@ private:
         while(true) {
             WaitForSingleObject(wake,INFINITE);
             while(done!=order) {
+                EnterCriticalSection(&lock);
                 done=order;
-                const int w=want; int d=w&65535; bool other=(w&65536)!=0;
+                const int w=want;
+                LeaveCriticalSection(&lock);
+                int d=w&65535; bool other=(w&65536)!=0;
                 if(w>=0 && d<danceCount) while(perform(d,other,done) && done==order) other=true;
             }
         }
     }
     // True when the song was one that plays once and has come to its end.
     bool perform(int& dance,bool other,unsigned mine) {
-        Recording song_,lead; char what[48]{}; bool once=false;
-        const bool own=choose(dance,other,song_,lead,what,sizeof(what),once);
+        Recording song_,lead; char what[48]{}; bool once=false,grouped=false;
+        const bool own=choose(dance,other,song_,lead,what,sizeof(what),once,grouped);
+        if(mine!=order) return false;
         float bpm=dances[dance].bpm,first=0;
+        MotionSync sync;
+        const bool locked=own && paired && grouped && sync.bind(dances[dance],song_.hz,song_.frames(),lead.frames(),once);
         const std::int16_t* loop=nullptr; std::size_t length=0;
         int hz=rate,channels=1;
         if(own) {
             hz=song_.hz; channels=song_.channels;
-            Listener ear; ear.begin(hz);
-            std::vector<std::int16_t> some(std::size_t(4096*channels));
-            for(long long heard=0;heard<75ll*hz && mine==order;) {
-                const int n=song_.take(some.data(),4096); if(!n) break;
-                for(int i=0;i<n;++i) ear.hear(float(some[std::size_t(i*channels)]+(channels>1?some[std::size_t(i*channels+1)]:some[std::size_t(i*channels)]))/65536.f);
-                heard+=n;
+            if(locked) {
+                bpm=float(sync.rateBpm());
+                char line[190]; std::snprintf(line,sizeof(line),
+                    "Music - %s for %s, sample sync, %.4g cycles in %.4f s, intro %.3f s",
+                    what,dances[dance].name,sync.cycles,double(sync.frames)/hz,double(sync.lead)/hz);
+                say(line);
+            } else {
+                Listener ear; ear.begin(hz);
+                std::vector<std::int16_t> some(std::size_t(4096*channels));
+                for(long long heard=0;heard<75ll*hz && mine==order;) {
+                    const int n=song_.take(some.data(),4096); if(!n) break;
+                    for(int i=0;i<n;++i) ear.hear(float(some[std::size_t(i*channels)]+(channels>1?some[std::size_t(i*channels+1)]:some[std::size_t(i*channels)]))/65536.f);
+                    heard+=n;
+                }
+                song_.rewind();
+                if(mine!=order) return false;
+                const Pulse p=ear.find(dances[dance].bpm);
+                if(p.bpm>0) { bpm=danceable(p.bpm,dances[dance].bpm); first=p.first; }
+                char line[190]; std::snprintf(line,sizeof(line),"Music - %s for %s, %.1f beats a minute, danced at %.1f",what,dances[dance].name,double(p.bpm),double(bpm));
+                say(line);
             }
-            song_.rewind();
-            if(mine!=order) return false;
-            const Pulse p=ear.find(dances[dance].bpm);
-            if(p.bpm>0) { bpm=danceable(p.bpm,dances[dance].bpm); first=p.first; }
-            char line[190]; std::snprintf(line,sizeof(line),"Music - %s for %s, %.1f beats a minute, danced at %.1f",what,dances[dance].name,double(p.bpm),double(bpm));
-            say(line);
         } else {
+            if(external && paired) {
+                char line[135]; std::snprintf(line,sizeof(line),"Music - built-in tune for %s (no playable match)",dances[dance].name); say(line);
+            }
             Tune& t=tunes[dances[dance].tune];
             if(t.pcm.empty()) t=compose(dances[dance].tune,tuneBpm(dances[dance].tune));
             loop=t.pcm.data(); length=t.pcm.size(); bpm=t.bpm;
@@ -328,6 +354,14 @@ private:
         f.wFormatTag=WAVE_FORMAT_PCM; f.nChannels=WORD(channels); f.nSamplesPerSec=DWORD(hz); f.wBitsPerSample=16; f.nBlockAlign=WORD(channels*2); f.nAvgBytesPerSec=f.nSamplesPerSec*f.nBlockAlign;
         HWAVEOUT out=nullptr;
         if(open_(&out,WAVE_MAPPER,&f,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR) { say("Music - no sound device free, dancing without"); return false; }
+        EnterCriticalSection(&lock);
+        if(mine!=order) { LeaveCriticalSection(&lock); close_(out); return false; }
+        now.on=false;
+        if(own) {
+            if(paired && other) moved=dance;
+            if(!titled) { std::snprintf(title,sizeof(title),"%s",what); titled=true; }
+        }
+        LeaveCriticalSection(&lock);
         const int piece=hz/22;                              // about 45 ms
         std::vector<std::int16_t> data(std::size_t(piece*channels*buffers));
         WAVEHDR head[buffers]{};
@@ -336,7 +370,6 @@ private:
             prepare_(out,&head[i],sizeof(WAVEHDR)); head[i].dwFlags|=WHDR_DONE;
         }
         std::size_t at=0; float gain=0; bool paused=false; int next=0;
-        double lost=0;                                      // beats that a repeated song leaves over
         long long sent=0,restart=0;
         double origin=lead.hz?double((lead.end-lead.begin)/std::size_t(channels*lead.bits/8)):0.0;     // where the part begins that the beat was found in
         bool over=false,ended=false;
@@ -358,7 +391,7 @@ private:
                     int n=lead.hz?lead.take(s,piece):0,tries=0;
                     if(n<piece) n+=song_.take(s+n*channels,piece-n);
                     if(n<piece && once) over=true;
-                    else while(n<piece && tries++<3) { song_.rewind(); restart=sent+n; origin=double(restart); lost=0; n+=song_.take(s+n*channels,piece-n); }
+                    else while(n<piece && tries++<3) { song_.rewind(); if(!locked) { restart=sent+n; origin=double(restart); } n+=song_.take(s+n*channels,piece-n); }
                     for(int i=n*channels;i<piece*channels;++i) s[i]=0;
                 } else for(int i=0;i<piece;++i) { s[i]=loop[at]; if(++at>=length) at=0; }
                 const float goal=leaving?0.f:float(volume.load())*.001f,step=(goal>gain?1.f:-1.f)/(float(hz)*(leaving?.18f:.10f));
@@ -376,7 +409,8 @@ private:
                 double played=t.wType==TIME_SAMPLES?double(t.u.sample):t.wType==TIME_BYTES?double(t.u.cb)/f.nBlockAlign:t.wType==TIME_MS?double(t.u.ms)*hz*.001:-1.0;
                 if(played>=0 && played>=double(restart)) {
                     EnterCriticalSection(&lock);
-                    now.on=!leaving; now.bpm=bpm; now.at=GetTickCount(); now.beat=((played-origin)/hz-first)*bpm/60.0+lost;
+                    now.generation=mine; now.dance=dance; now.sync=sync; now.samples=played;
+                    now.on=!leaving; now.bpm=bpm; now.at=GetTickCount(); now.beat=((played-origin)/hz-first)*bpm/60.0;
                     LeaveCriticalSection(&lock);
                 }
             }

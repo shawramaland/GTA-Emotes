@@ -1,5 +1,10 @@
-Put all your songs here, as WAV or MP3 with any name. Folders work too.
+Name your MP3 or WAV after a dance on the wheel. For example, Shuffle.mp3
+and Shuffle Drop.wav belong to different dances. Restart after adding files.
 
-Every dance plays another one, N is the next song.
-A song that belongs to one dance gets its name: Disco.mp3, Air Guitar.mp3 ...
-No song = the mod plays its own tunes.
+For a loop, create a folder named for a dance. Put loop.wav and an optional
+intro.wav inside. Use the same sample rate and channel count. An intro.wav
+alone plays once. A matching file in EmoteMusic takes priority over a folder.
+
+SongsHaveDances=1 pairs by full name. Press N for the next matched pair.
+Dances with no matching track play their built-in tune.
+SongsHaveDances=0 plays songs with any names as a free playlist.
